@@ -11,9 +11,9 @@ const FOOD = {g:`<svg width="58" height="38" viewBox="0 0 66 44" aria-hidden="tr
 
 // ---- reading the data
 const DEF = {ot: 44, rest: 8, over: false,
-  g: {name: 'Hanami Sushi', city: 'Guelph', pause: 30, end: ['21:00','21:30','21:30','21:30','21:30','22:00','22:00'], flex: [2,0,1,1,1,2,2],
+  g: {name: 'Hanami Sushi', city: 'Guelph', pause: 60, end: ['21:00','21:30','21:30','21:30','21:30','22:00','22:00'], flex: [2,0,1,1,1,2,2],
     slots: {0: ['11:00','11:00','11:30','12:00','15:00'], 1: [], 2: ['11:30','11:30','16:00','17:00'], 3: ['11:30','11:30','12:00','16:00'], 4: ['11:30','11:30','16:00','17:00'], 5: ['11:30','11:30','12:00','16:00','17:00'], 6: ['11:30','11:30','12:00','16:00','17:00']}},
-  h: {name: 'Hanami Noodles', city: 'Hamilton', pause: 30, end: ['21:00','22:00','22:00','22:00','22:00','22:00','22:00'], flex: [1,0,1,1,1,1,1],
+  h: {name: 'Hanami Noodles', city: 'Hamilton', pause: 60, end: ['21:00','22:00','22:00','22:00','22:00','22:00','22:00'], flex: [1,0,1,1,1,1,1],
     slots: {0: ['11:00','11:00','15:00'], 1: [], 2: ['11:30','11:30','16:00'], 3: ['11:30','11:30','16:00'], 4: ['11:30','11:30','16:00'], 5: ['11:30','11:30','16:00'], 6: ['11:30','11:30','16:00']}}};
 const LOCS = ['g', 'h'];
 const col = c => DB.cols[c] || new Map(), get = (c, id) => col(c).get(id);
@@ -28,8 +28,8 @@ const plan = (loc, d) => day('drafts', loc, d) || base(loc, d);
 const slots = (loc, d) => day(DB.role === 'boss' ? 'drafts' : 'weeks', loc, d)?.slots || usual(loc, d);
 const need = (loc, d) => slots(loc, d).length;
 const startOf = (x, p) => x.at?.[p] || x.start;
-// The unpaid break only comes off shifts longer than 5 hours.
-const brkFor = (loc, start, end) => (L.span(start, end) || 0) > 300 ? cfg()[loc].pause : 0;
+// The unpaid break only comes off full days, meaning shifts longer than 7 hours.
+const brkFor = (loc, start, end) => (L.span(start, end) || 0) > 420 ? cfg()[loc].pause : 0;
 const shiftOf = (loc, x, p) => { const start = startOf(x, p); return {start, end: x.end, brk: brkFor(loc, start, x.end)}; };
 const partOk = (job, start) => job?.part === 'day' ? start < '15:00' : job?.part === 'eve' ? start >= '15:00' : true;
 // Start times nobody has yet: matches exact times first, then the closest.
@@ -172,7 +172,7 @@ const bossPages = {
   settings() { const l = S.loc, c = S.draft ||= structuredClone(cfg()), x = c[l];
     return head('Opening days and times', 'Who should start when, on a normal week.', locSeg(), cls()) + `<main><div class="half"><label>Name${inp(l + 'name', x.name, 'maxlength="40"')}</label><label>City${inp(l + 'city', x.city, 'maxlength="30"')}</label></div>
       ${D3.map((n, k) => { const t = x.slots[k] || [], open = S.setDay === k; return `<div class="li"><button class="row apart wide" style="background:none;padding:0;min-height:44px" data-a="setDay" data-v="${k}" aria-expanded="${open}"><span>${L.DAYS[k]}</span><span class="sm soft" style="font-weight:500">${t.length ? t.map(q => L.clock(q).replace(' am', '').replace(' pm', '')).join(', ') : 'Closed'}</span></button>${open ? `${t.map((q, i) => `<div class="row mt"><span class="grow">Server ${i + 1} starts</span><select class="t" id="f-sl-${i}" data-a="slotAt" data-v="${i}" aria-label="Server ${i + 1} starts">${times(q)}</select><button class="s" data-a="slotDel" data-v="${i}" aria-label="Remove server ${i + 1}">Remove</button></div>`).join('')}<button class="s wide mt" data-a="slotAdd">Add a server</button>${t.length ? `<label class="mt">Finish time${inp(`${l}end${k}`, x.end[k], 'type="time"')}</label>${stepper('Of these, part-time', 'flexStep', x.flex[k] || 0)}` : ''}` : ''}</div>`; }).join('')}
-      <label class="mt">Unpaid break, in minutes (only for shifts over 5 hours)${inp(l + 'pause', x.pause, 'inputmode="numeric"')}</label><label class="mt">Overtime starts after (hours a week)${inp('ot', c.ot, 'inputmode="decimal"')}</label><button class="sw mt" data-a="over" aria-pressed="${!!c.over}"><b>Auto-fill can use overtime</b><span>${c.over ? 'Yes' : 'No'}<i></i></span></button><button class="go wide mt" data-a="saveSet">Save</button><button class="wide mt" data-a="go" data-v="staff">Back</button></main>`; },
+      <label class="mt">Unpaid break, in minutes (full days only: shifts over 7 hours)${inp(l + 'pause', x.pause, 'inputmode="numeric"')}</label><label class="mt">Overtime starts after (hours a week)${inp('ot', c.ot, 'inputmode="decimal"')}</label><button class="sw mt" data-a="over" aria-pressed="${!!c.over}"><b>Auto-fill can use overtime</b><span>${c.over ? 'Yes' : 'No'}<i></i></span></button><button class="go wide mt" data-a="saveSet">Save</button><button class="wide mt" data-a="go" data-v="staff">Back</button></main>`; },
 };
 // A list of start times to pick from, every 15 minutes.
 const times = cur => [...new Set([...Array.from({length: 53}, (_, i) => { const m = 540 + i * 15; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), cur])].sort().map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${L.clock(t)}</option>`).join('');
