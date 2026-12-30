@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function db(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+    function user() { return request.auth != null; }
+    // Managers are added by hand in the Firebase console. Nobody can make themselves one.
+    function boss() { return user() && exists(db('managers', request.auth.uid)); }
+    // A phone belongs to a staff member while the code it used still exists.
+    function me() { return get(db('members', request.auth.uid)).data; }
+    function staff() { return user() && exists(db('members', request.auth.uid)) && exists(db('codes', me().code)) && get(db('codes', me().code)).data.p == me().p; }
+
+    match /managers/{uid} { allow get: if user() && request.auth.uid == uid; }
+    match /codes/{code} { allow get: if user(); allow list, write: if boss(); }
+    match /members/{uid} {
+      allow get, delete: if user() && request.auth.uid == uid;
+      allow create, update: if user() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['code', 'p'])
+        && get(db('codes', request.resource.data.code)).data.p == request.resource.data.p;
+    }
+    // Everyone sees first names, the settings and the shared schedule.
+    match /people/{p} { allow read: if boss() || staff(); allow write: if boss(); }
+    match /settings/{id} { allow read: if boss() || staff(); allow write: if boss(); }
+    match /weeks/{id} { allow read: if boss() || staff(); allow write: if boss(); }
+    // Only managers: full-time or part-time, unshared schedules, hours.
+    match /jobs/{p} { allow read, write: if boss(); }
+    match /drafts/{id} { allow read, write: if boss(); }
+    match /hours/{id} { allow read, write: if boss(); }
+    // Each person's own days. Nobody else on staff can see them.
+    match /avail/{p} {
+      allow read, write: if boss();
+      allow get: if staff() && me().p == p;
+      allow create, update: if staff() && me().p == p && request.resource.data.keys().hasOnly(['can', 'at', 'want'])
+        && request.resource.data.can is list && request.resource.data.can.size() <= 7
+        && request.resource.data.at is list && request.resource.data.at.size() <= 2
+        && request.resource.data.want is int && request.resource.data.want >= 0 && request.resource.data.want <= 7;
+    }
+    match /requests/{id} {
+      allow read, write: if boss();
+      allow read: if staff() && resource.data.p == me().p;
+      allow create: if staff() && request.resource.data.p == me().p && request.resource.data.kind in ['off', 'sick'] && request.resource.data.state == 'new'
+        && request.resource.data.keys().hasOnly(['p', 'kind', 'days', 'loc', 'state', 'at'])
+        && request.resource.data.days is list && request.resource.data.days.size() > 0 && request.resource.data.days.size() <= 31;
+      allow update: if staff() && resource.data.p == me().p && resource.data.kind == 'ask' && resource.data.state in ['new', 'yes', 'no']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']) && request.resource.data.state in ['new', 'yes', 'no'];
+      allow delete: if staff() && resource.data.p == me().p && resource.data.kind in ['off', 'sick'] && resource.data.state == 'new';
+    }
+  }
+}
