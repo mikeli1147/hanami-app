@@ -30,7 +30,7 @@ const Plan = (() => {
 
   // needs: {role, busy:[weekday], list:[{id,name,start,end,brk,n:[7 by weekday],f:[7: how many should be part-time]}]}
   // kept: shifts already there that must stay. shifts: everything else, used for rest time and weekend history.
-  function build({people, needs, set, week, today, shifts, loc}) {
+  function build({people, needs, set, week, today, shifts, loc, fits = () => true}) {
     const dates = [0,1,2,3,4,5,6].map(i => L.add(week, i)), end = dates[6];
     const team = people.filter(p => !p.gone && (!needs.role || (p.role || '').trim().toLowerCase() === needs.role.toLowerCase()));
     const ids = new Set(team.map(p => p.id));
@@ -52,7 +52,7 @@ const Plan = (() => {
     const same = new Set(old.map(s => [s.staff, s.date, s.start].join()));
     const banned = new Set(), key = (p, s) => p.id + '|' + s.d + '|' + s.x.id;
     const restOk = (p, t, d) => mine.get(p.id).every(k => { const [a, b] = L.times(k), gap = Math.max(a - t[1], t[0] - b); return k.date !== d && gap >= set.rest * 60; });
-    const open = (p, s) => !banned.has(key(p, s)) && can(p, s.d, week) && !wk(p).some(k => k.date === s.d) && restOk(p, s.t, s.d);
+    const open = (p, s) => !banned.has(key(p, s)) && fits(p, s.x) && can(p, s.d, week) && !wk(p).some(k => k.date === s.d) && restOk(p, s.t, s.d);
     const value = (p, s) => 1e6 + (needs.busy.includes(L.wday(s.d)) ? 1e4 : 0) + (tier(p) === s.kind ? 100 : tier(p) === 'core' ? 30 : 0) + (same.has([p.id, s.d, s.x.start].join()) ? 15 : 0) - ([0, 6].includes(L.wday(s.d)) ? Math.min(6, weekend.get(p.id)) : 0);
     const caps = team.map(p => Math.max(0, want(p, week) - new Set(wk(p).map(s => s.date)).size));
     const limit = p => Math.min(set.ot, p.max || Infinity) * 60;
@@ -80,7 +80,7 @@ const Plan = (() => {
     const isOn = (id, d) => res.out.some(o => o.p.id === id && o.s.d === d) || kept.some(s => s.staff === id && s.date === d);
     for (const q of places) {
       q.short = q.past ? 0 : Math.max(0, q.n - q.have.length - q.got.length);
-      q.ask = q.short ? team.filter(p => can(p, q.d, week) && !isOn(p.id, q.d)).map(p => p.id) : [];
+      q.ask = q.short ? team.filter(p => fits(p, q.x) && can(p, q.d, week) && !isOn(p.id, q.d)).map(p => p.id) : [];
       q.flex = [...q.have, ...q.got].filter(id => tier(people.find(p => p.id === id)) === 'flex').length;
     }
     const add = res.out.map(o => ({staff: o.p.id, date: o.s.d, start: o.s.x.start, end: o.s.x.end, brk: o.s.x.brk || 0, state: '', auto: true}));
