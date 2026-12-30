@@ -1,7 +1,7 @@
 // Practice mode walk-through on a phone-sized screen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const types={js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',webmanifest:'application/manifest+json'};
-const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u==='/')u='/index.html';const f=path.join(__dirname,'../public',u);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[f.split('.').pop()]||'text/plain'});r.end(fs.readFileSync(f))}).listen(5801);
+const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u==='/')u='/index.html';const f=path.join(__dirname,'..',u);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[f.split('.').pop()]||'text/plain'});r.end(fs.readFileSync(f))}).listen(5801);
 const OUT='/tmp/claude-0/s/672730852771/scratchpad/shots/';fs.mkdirSync(OUT,{recursive:true});let n=0,bad=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('FAIL',m)}};
 (async()=>{const b=await chromium.launch(),c=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true}),p=await c.newPage();p.setDefaultTimeout(4000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&!/fonts|ERR_/.test(m.text())&&errs.push(m.text()));
 await p.clock.setFixedTime(new Date('2027-01-05T15:00:00-05:00'));await p.goto('http://127.0.0.1:5801/?practice');

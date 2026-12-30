@@ -1,7 +1,7 @@
 // Two phones on the practice Firebase: Mimi signs in, adds someone, shares a week; the staff phone joins with the code.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const types={js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',webmanifest:'application/manifest+json'};
-const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u==='/')u='/index.html';const f=path.join(__dirname,'../public',u);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[f.split('.').pop()]||'text/plain'});r.end(fs.readFileSync(f))}).listen(5802);
+const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u==='/')u='/index.html';const f=path.join(__dirname,'..',u);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':types[f.split('.').pop()]||'text/plain'});r.end(fs.readFileSync(f))}).listen(5802);
 let n=0,bad=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('FAIL',m)}};
 (async()=>{const r=await(await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=practice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'boss@example.com',password:'practice1',returnSecureToken:true})})).json();
 const b=await chromium.launch(),errs=[],phone=async()=>{const c=await b.newContext({viewport:{width:390,height:844}}),p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&!/fonts|ERR_|400/.test(m.text())&&errs.push(m.text().slice(0,200)));await p.goto('http://127.0.0.1:5802/?emu');return p};
