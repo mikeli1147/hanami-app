@@ -30,7 +30,7 @@ const Plan = (() => {
 
   // needs: {role, busy:[weekday], list:[{id,name,start,end,brk,n:[7 by weekday],f:[7: how many should be part-time]}]}
   // kept: shifts already there that must stay. shifts: everything else, used for rest time and weekend history.
-  function build({people, needs, set, week, today, shifts, loc, fits = () => true}) {
+  function build({people, needs, set, week, today, shifts, loc, fits = () => true, like = () => false}) {
     const dates = [0,1,2,3,4,5,6].map(i => L.add(week, i)), end = dates[6];
     const team = people.filter(p => !p.gone && (!needs.role || (p.role || '').trim().toLowerCase() === needs.role.toLowerCase()));
     const ids = new Set(team.map(p => p.id));
@@ -53,7 +53,7 @@ const Plan = (() => {
     const banned = new Set(), key = (p, s) => p.id + '|' + s.d + '|' + s.x.id;
     const restOk = (p, t, d) => mine.get(p.id).every(k => { const [a, b] = L.times(k), gap = Math.max(a - t[1], t[0] - b); return k.date !== d && gap >= set.rest * 60; });
     const open = (p, s) => !banned.has(key(p, s)) && fits(p, s.x) && can(p, s.d, week) && !wk(p).some(k => k.date === s.d) && restOk(p, s.t, s.d);
-    const value = (p, s) => 1e6 + (needs.busy.includes(L.wday(s.d)) ? 1e4 : 0) + (tier(p) === s.kind ? 100 : tier(p) === 'core' ? 30 : 0) + (same.has([p.id, s.d, s.x.start].join()) ? 15 : 0) - ([0, 6].includes(L.wday(s.d)) ? Math.min(6, weekend.get(p.id)) : 0);
+    const value = (p, s) => 1e6 + (needs.busy.includes(L.wday(s.d)) ? 1e4 : 0) + (tier(p) === s.kind ? 100 : tier(p) === 'core' ? 30 : 0) + (like(p, s.x) ? 200 : 0) + (same.has([p.id, s.d, s.x.start].join()) ? 15 : 0) - ([0, 6].includes(L.wday(s.d)) ? Math.min(6, weekend.get(p.id)) : 0);
     const caps = team.map(p => Math.max(0, want(p, week) - new Set(wk(p).map(s => s.date)).size));
     const limit = p => Math.min(set.ot, p.max || Infinity) * 60;
     let tries = 0;
